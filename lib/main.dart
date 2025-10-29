@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -45,10 +44,6 @@ class YoloDetector {
 
   Future<void> runInference(
       {required File imageFile, required BuildContext context}) async {
-    if (interpreter == null) {
-      print("⚠️ Interpreter not initialized.");
-      return;
-    }
     var output = List.generate(
       1,
       (_) => List.generate(
@@ -82,38 +77,8 @@ class YoloDetector {
     // interpreter.allocateTensors();
 
     interpreter.run(reshapedInput, output);
-    img.Image image = img.decodeImage(imageFile.readAsBytesSync())!;
-    img.Image resized = img.copyResize(image, width: 640, height: 640);
 
     decodeYoloOutput(context, output, 0.75, 0.8, imageFile);
-  }
-
-  Future<List<List<List<double>>>> runVideoInferenceIsolate(
-      Float32List input) async {
-    final ReceivePort receivePort = ReceivePort();
-
-    await Isolate.spawn(_yoloInferenceIsolate, [receivePort.sendPort, input]);
-
-    return await receivePort.first; // Wait for the result
-  }
-
-  void _yoloInferenceIsolate(List<dynamic> args) {
-    SendPort sendPort = args[0];
-    Float32List input = args[1];
-
-    // YOLO inference
-    var output = List.generate(
-        1,
-        (_) => List.generate(
-              300,
-              (_) => List<double>.filled(6, 0),
-            ));
-
-    var reshapedInput = input.reshape([1, 640, 640, 3]);
-    interpreter.run(reshapedInput, output);
-
-    // Send result back to main thread
-    sendPort.send(output);
   }
 
   void closeInterpreter() {
